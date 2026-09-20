@@ -36,46 +36,25 @@ class PricingAgentExecutor(AgentExecutor):
             )
         )
 
-        artifact_id = str(uuid.uuid4())
-        chunks = []
-
         try:
-            async for chunk in self.agent.invoke_streaming(query, context.context_id):
-                chunks.append(chunk)
-                await event_queue.enqueue_event(
-                    TaskArtifactUpdateEvent(
-                        task_id=task.id,
-                        context_id=task.context_id,
-                        artifact=Artifact(
-                            artifact_id=artifact_id,
-                            parts=[Part(text=chunk)],
-                        ),
-                        append=len(chunks) > 1,
-                        last_chunk=False,
-                    )
-                )
+            full_response = await self.agent.invoke(query, context.context_id)
         except Exception as e:
-            logger.error(f"Streaming error: {e}")
-            await event_queue.enqueue_event(
-                TaskStatusUpdateEvent(
-                    task_id=task.id,
-                    context_id=task.context_id,
-                    status=TaskStatus(state=TaskState.TASK_STATE_FAILED),
-                )
-            )
-            return
+            logger.error(f"Agent invoke error: {e}")
+            full_response = f"Error computing answer: {e}"
 
-        # Mark final chunk
-        if chunks:
-            await event_queue.enqueue_event(
-                TaskArtifactUpdateEvent(
-                    task_id=task.id,
-                    context_id=task.context_id,
-                    artifact=Artifact(artifact_id=artifact_id, parts=[]),
-                    append=True,
-                    last_chunk=True,
-                )
+        artifact_id = str(uuid.uuid4())
+        await event_queue.enqueue_event(
+            TaskArtifactUpdateEvent(
+                task_id=task.id,
+                context_id=task.context_id,
+                artifact=Artifact(
+                    artifact_id=artifact_id,
+                    parts=[Part(text=full_response)],
+                ),
+                append=False,
+                last_chunk=True,
             )
+        )
 
         await event_queue.enqueue_event(
             TaskStatusUpdateEvent(

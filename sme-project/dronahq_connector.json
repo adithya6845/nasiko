@@ -1,0 +1,53 @@
+{
+  "name": "Vyapaar AI - Nasiko Growth Agent",
+  "description": "Calls the Nasiko growth-agent to simulate price/cost scenarios and return projected revenue, COGS and profit in Indian rupees.",
+  "version": "1.0.0",
+  "baseUrl": "https://afd06bfb0dc34b.lhr.life",
+  "auth": {
+    "type": "bearer",
+    "headerName": "Authorization",
+    "note": "Set NASIKO_TOKEN as an environment variable or paste the bearer token here."
+  },
+  "endpoints": [
+    {
+      "id": "ask_growth_agent",
+      "name": "Ask Growth Agent",
+      "description": "Send a natural-language question (e.g. 'What happens if I raise prices by 5%?') and get a simulated answer with rupee figures.",
+      "method": "POST",
+      "path": "/api/agents/141601d3-8b81-42e0-b0ea-dec8dc4b26d1/chat",
+      "contentType": "application/json",
+      "requestBody": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string",
+            "description": "The user's question, e.g. 'What happens if I raise prices by 5% and costs go up by 2%?'"
+          },
+          "context_id": {
+            "type": "string",
+            "description": "Optional session ID for conversation context. Use a fixed string like 'dronahq-session-1' or pass a UUID."
+          }
+        },
+        "required": ["content"]
+      },
+      "sampleRequest": {
+        "content": "What happens if I raise prices by 5% and costs go up by 2%?",
+        "context_id": "dronahq-session-1"
+      },
+      "sampleResponse": {
+        "answer": "The baseline profit is Rs 17.74 Cr. With a 5% price increase and 2% cost increase, the projected profit rises to Rs 18.53 Cr (Δ Rs 78.95 L). Revenue falls slightly to Rs 54.27 Cr due to -6% volume (elasticity -1.2)."
+      }
+    }
+  ],
+  "_dronahq_note": {
+    "howToImport": [
+      "1. In DronaHQ, go to Connectors → Add Connector → REST API.",
+      "2. Set Base URL to https://afd06bfb0dc34b.lhr.life (This is a live tunnel to your local Nasiko server).",
+      "3. Set Auth type to Bearer Token. Paste your Nasiko token in the token field.",
+      "4. Add the endpoint POST /api/agents/141601d3-8b81-42e0-b0ea-dec8dc4b26d1/chat",
+      "   with body fields: content (string, required) and context_id (string, optional).",
+      "5. In your DronaHQ workflow/agent, map the user's question to the 'content' field.",
+      "6. The response field containing the answer is: response.answer or response.content"
+    ]
+  }
+}

@@ -9,110 +9,308 @@
 
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: #f5f6fa;
+      background: #f0f2f8;
       color: #1a1a2e;
       min-height: 100vh;
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: 40px 16px 60px;
+      padding: 32px 16px 48px;
     }
 
     .container {
       width: 100%;
-      max-width: 900px;
+      max-width: 820px;
+      display: flex;
+      flex-direction: column;
+      gap: 0;
     }
 
+    /* ── Header ─────────────────────────────────────────────── */
     header {
-      margin-bottom: 24px;
       text-align: center;
+      margin-bottom: 20px;
     }
-
     header h1 {
-      font-size: 1.75rem;
+      font-size: 1.65rem;
       font-weight: 700;
       letter-spacing: -0.5px;
-      color: #1a1a2e;
     }
-
-    header h1 span {
-      color: #6c63ff;
-    }
-
+    header h1 span { color: #6c63ff; }
     header p {
-      margin-top: 8px;
-      font-size: 0.95rem;
-      color: #555;
+      margin-top: 6px;
+      font-size: 0.9rem;
+      color: #666;
     }
-
     .badge {
       display: inline-block;
-      margin-top: 10px;
-      padding: 3px 10px;
+      margin-top: 8px;
+      padding: 2px 10px;
       background: #ede9fe;
       color: #6c63ff;
       border-radius: 999px;
-      font-size: 0.78rem;
-      font-weight: 500;
-      letter-spacing: 0.3px;
+      font-size: 0.75rem;
+      font-weight: 600;
     }
 
-    .iframe-wrapper {
-      background: #ffffff;
-      border-radius: 14px;
-      box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+    /* ── Chat card ──────────────────────────────────────────── */
+    .chat-card {
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 4px 28px rgba(0,0,0,0.09);
+      display: flex;
+      flex-direction: column;
+      height: 580px;
       overflow: hidden;
     }
 
-    iframe {
-      display: block;
-      width: 100%;
-      height: 650px;
+    /* ── Messages area ──────────────────────────────────────── */
+    #messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px 20px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      scroll-behavior: smooth;
+    }
+
+    .msg {
+      max-width: 80%;
+      padding: 11px 15px;
+      border-radius: 14px;
+      font-size: 0.9rem;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: #6c63ff;
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+    .msg.bot {
+      align-self: flex-start;
+      background: #f4f3ff;
+      color: #1a1a2e;
+      border-bottom-left-radius: 4px;
+    }
+    .msg.error {
+      align-self: flex-start;
+      background: #fff0f0;
+      color: #c0392b;
+      border-bottom-left-radius: 4px;
+    }
+
+    /* Typing indicator */
+    .typing {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 12px 15px;
+      background: #f4f3ff;
+      border-radius: 14px;
+      border-bottom-left-radius: 4px;
+      align-self: flex-start;
+    }
+    .typing span {
+      width: 7px; height: 7px;
+      background: #6c63ff;
+      border-radius: 50%;
+      animation: bounce 1.2s infinite;
+    }
+    .typing span:nth-child(2) { animation-delay: 0.2s; }
+    .typing span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes bounce {
+      0%, 60%, 100% { transform: translateY(0); }
+      30% { transform: translateY(-6px); }
+    }
+
+    /* ── Input bar ──────────────────────────────────────────── */
+    .input-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 16px;
+      border-top: 1px solid #ebebeb;
+      background: #fff;
+    }
+    #user-input {
+      flex: 1;
+      border: 1.5px solid #ddd;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 0.9rem;
+      font-family: inherit;
+      outline: none;
+      resize: none;
+      height: 42px;
+      transition: border-color 0.2s;
+    }
+    #user-input:focus { border-color: #6c63ff; }
+    #send-btn {
+      background: #6c63ff;
+      color: #fff;
       border: none;
+      border-radius: 10px;
+      width: 42px;
+      height: 42px;
+      font-size: 1.1rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.2s, transform 0.1s;
+      flex-shrink: 0;
     }
+    #send-btn:hover { background: #5a52e0; }
+    #send-btn:active { transform: scale(0.94); }
+    #send-btn:disabled { background: #bbb; cursor: not-allowed; }
 
-    .open-link {
-      margin-top: 12px;
-      text-align: center;
-      font-size: 0.85rem;
-      color: #888;
+    /* Suggested prompts */
+    .prompts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      padding: 0 20px 14px;
     }
-
-    .open-link a {
+    .prompt-chip {
+      background: #f4f3ff;
       color: #6c63ff;
-      text-decoration: none;
-      font-weight: 500;
+      border: 1px solid #d0ccff;
+      border-radius: 999px;
+      padding: 5px 13px;
+      font-size: 0.78rem;
+      cursor: pointer;
+      transition: background 0.15s;
+      white-space: nowrap;
     }
-
-    .open-link a:hover {
-      text-decoration: underline;
-    }
+    .prompt-chip:hover { background: #ebe8ff; }
   </style>
 </head>
 <body>
   <div class="container">
     <header>
-      <h1>Growth Advisor <span>built on DronaHQ</span></h1>
+      <h1>Growth Advisor <span>· Vyapaar AI</span></h1>
       <p>Ask for a ranked action plan, overdue payment follow-ups, or a weekly focus list.</p>
-      <span class="badge">Vyapaar AI</span>
+      <span class="badge">Powered by DronaHQ Webhook</span>
     </header>
 
-    <div class="iframe-wrapper">
-      <iframe
-        src="https://agents.dronahq.com/chat/26ea5d85-3f9b-4595-a133-885b99f072dd"
-        width="100%"
-        height="650"
-        frameborder="0"
-        allow="microphone"
-        title="Vyapaar AI Growth Advisor"
-      ></iframe>
-    </div>
+    <div class="chat-card">
+      <div id="messages">
+        <div class="msg bot">👋 Hi! I'm your Growth Advisor. Ask me for action plans, weekly focus lists, or financial insights for your business.</div>
+      </div>
 
-    <p class="open-link">
-      If the chat does not load above &mdash;
-      <a href="https://agents.dronahq.com/chat/26ea5d85-3f9b-4595-a133-885b99f072dd"
-         target="_blank" rel="noopener noreferrer">Open in a new tab ↗</a>
-    </p>
+      <div class="prompts" id="prompts">
+        <span class="prompt-chip">Ranked action plan for this week</span>
+        <span class="prompt-chip">Overdue payment follow-ups</span>
+        <span class="prompt-chip">What happens if I raise prices by 6%?</span>
+        <span class="prompt-chip">Weekly focus list</span>
+      </div>
+
+      <div class="input-bar">
+        <textarea id="user-input" placeholder="Ask your growth advisor…" rows="1"></textarea>
+        <button id="send-btn" title="Send">&#9658;</button>
+      </div>
+    </div>
   </div>
+
+  <script>
+    // Bypass DronaHQ cloud and talk directly to the local Nasiko agent for immediate data access
+    const NASIKO_API = "http://localhost:8080/api/agents/141601d3-8b81-42e0-b0ea-dec8dc4b26d1/chat";
+    const NASIKO_TOKEN = "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJzdWIiOiI1NGUyOGRkNC0wZGU1LTRhMGItYjgyMS1jYjA3MGZkZjJlMjMiLCJqdGkiOiIyYzQ4MzI3Zi0zMzUwLTQwMTctOWRjNS0xNWQ2N2U3YmVmOWUiLCJleHAiOjE3OTA0OTE1NzAsImlhdCI6MTc4OTg4Njc3MCwidXNlcm5hbWUiOiJhZG1pbiIsImlzX3N1cGVydXNlciI6dHJ1ZSwidG9rZW5fdHlwZSI6InVzZXIifQ.dP8sgqZ11vimztrq_UgloeCC5jy-aqI1Ab59LhgA_BY";
+
+    const messagesEl = document.getElementById("messages");
+    const inputEl    = document.getElementById("user-input");
+    const sendBtn    = document.getElementById("send-btn");
+
+    function scrollBottom() { messagesEl.scrollTop = messagesEl.scrollHeight; }
+
+    function addMsg(text, cls) {
+      const div = document.createElement("div");
+      div.className = "msg " + cls;
+      div.textContent = text;
+      messagesEl.appendChild(div);
+      scrollBottom();
+      return div;
+    }
+
+    function showTyping() {
+      const el = document.createElement("div");
+      el.className = "typing";
+      el.innerHTML = "<span></span><span></span><span></span>";
+      messagesEl.appendChild(el);
+      scrollBottom();
+      return el;
+    }
+
+    async function sendMessage(text) {
+      if (!text.trim()) return;
+      addMsg(text, "user");
+      inputEl.value = "";
+      sendBtn.disabled = true;
+
+      const typing = showTyping();
+
+      try {
+        const payload = {
+          jsonrpc: "2.0",
+          id: "1",
+          method: "message/send",
+          params: {
+            message: {
+              role: "user",
+              parts: [{ text: text }],
+              messageId: "msg-" + Date.now(),
+              contextId: "dronahq-direct"
+            }
+          }
+        };
+
+        const res = await fetch(NASIKO_API, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + NASIKO_TOKEN
+          },
+          body: JSON.stringify(payload)
+        });
+
+        typing.remove();
+
+        if (!res.ok) {
+          const errText = await res.text().catch(() => res.statusText);
+          addMsg(`Error ${res.status}: ${errText}`, "error");
+          return;
+        }
+
+        const data = await res.json();
+        
+        let reply = "No response text found.";
+        if (data.result && data.result.parts && data.result.parts.length > 0) {
+          reply = data.result.parts[0].text;
+        } else if (data.error) {
+          reply = "Agent Error: " + data.error.message;
+        }
+
+        addMsg(reply, "bot");
+      } catch (err) {
+        typing.remove();
+        addMsg("Could not reach the local Nasiko agent: " + err.message, "error");
+      } finally {
+        sendBtn.disabled = false;
+        inputEl.focus();
+      }
+    }
+
+    sendBtn.addEventListener("click", () => sendMessage(inputEl.value));
+    inputEl.addEventListener("keydown", e => {
+      if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(inputEl.value); }
+    });
+    document.getElementById("prompts").addEventListener("click", e => {
+      if (e.target.classList.contains("prompt-chip")) sendMessage(e.target.textContent);
+    });
+  </script>
 </body>
 </html>

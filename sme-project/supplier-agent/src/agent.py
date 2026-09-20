@@ -4,6 +4,7 @@ import pandas as pd
 from pathlib import Path
 from collections.abc import AsyncIterator
 from openai import AsyncOpenAI
+import httpx
 
 DATA_DIR = Path(__file__).parent / "data"
 
@@ -136,25 +137,30 @@ class SupplierAgent:
             yield facts
             return
 
-        llm_answer = ""
         try:
-            response = await self._client.chat.completions.create(
-                model=self._model_name,
-                messages=[
-                    {"role": "system", "content": (
-                        "You are a procurement advisor. "
-                        "Answer ONLY the question asked. "
-                        "Use only numbers that appear in the FACTS block. "
-                        "Write 3 to 4 short sentences in Indian rupees. "
-                        "Do not invent numbers. "
-                        "Describe negotiation percentages as assumptions. "
-                        "If the FACTS cannot answer the question, say what the data can answer instead."
-                    )},
-                    {"role": "user", "content": f"Question: {query}\n\n{facts}"},
-                ],
-            )
-            llm_answer = response.choices[0].message.content or ""
+            webhook_url = "https://agents-backend.dronahq.com/webhook/1208b4bf-7ac9-40e7-af7e-ebcce9929feb"
+            payload = {
+                "query": query,
+                "message": f"Question: {query}\n\n{facts}",
+                "input": f"Question: {query}\n\n{facts}"
+            }
+            
+            async with httpx.AsyncClient() as client:
+                headers = {
+                    "Authorization": "Bearer sk_VUGt5SOlPwNAFiNyRpfCeOns6qCx_Y3s",
+                    "Content-Type": "application/json"
+                }
+                res = await client.post(webhook_url, json=payload, headers=headers, timeout=30.0)
+                res.raise_for_status()
+                data = res.json()
+                
+                reply = (
+                    data.get("response") or data.get("message") or 
+                    data.get("answer") or data.get("text") or 
+                    data.get("output") or data.get("result") or 
+                    str(data)
+                )
+                yield str(reply)
+                
         except Exception as e:
-            llm_answer = f"[LLM unavailable: {e}]"
-
-        yield llm_answer + "\n\n---\nData used:\n" + facts
+            yield f"[Note: DronaHQ webhook failed ({str(e)}). Above is the raw computed result.]"

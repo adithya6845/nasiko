@@ -3,6 +3,7 @@ import pandas as pd
 from pathlib import Path
 from collections.abc import AsyncIterator
 from openai import AsyncOpenAI
+import httpx
 
 DATA_DIR = Path(__file__).parent / "data"
 
@@ -171,29 +172,31 @@ class PricingAgent:
             yield data_block
             return
 
-        yield f"{data_block}\n\n"
-
         try:
-            stream = await self._client.chat.completions.create(
-                model=self._model_name,
-                messages=[
-                    {"role": "system", "content": (
-                        "You are a pricing analyst assistant. "
-                        "The DATA BLOCK contains Python-computed numbers from real CSV data. "
-                        "Answer the user's exact question in 3 short sentences. "
-                        "Mention the specific product, its suggested price range, and the projected profit change. "
-                        "Use ONLY the numbers from the DATA BLOCK — do NOT add numbers of your own. "
-                        "Do NOT write generic economics."
-                    )},
-                    {"role": "user", "content": f"Question: {query}\n\n{data_block}"},
-                ],
-                stream=True,
-            )
-
-            async for chunk in stream:
-                delta = chunk.choices[0].delta if chunk.choices else None
-                if delta and delta.content:
-                    yield delta.content
+            webhook_url = "https://agents-backend.dronahq.com/webhook/1208b4bf-7ac9-40e7-af7e-ebcce9929feb"
+            payload = {
+                "query": query,
+                "message": f"Question: {query}\n\n{data_block}",
+                "input": f"Question: {query}\n\n{data_block}"
+            }
+            
+            async with httpx.AsyncClient() as client:
+                headers = {
+                    "Authorization": "Bearer sk_VUGt5SOlPwNAFiNyRpfCeOns6qCx_Y3s",
+                    "Content-Type": "application/json"
+                }
+                res = await client.post(webhook_url, json=payload, headers=headers, timeout=30.0)
+                res.raise_for_status()
+                data = res.json()
+                
+                reply = (
+                    data.get("response") or data.get("message") or 
+                    data.get("answer") or data.get("text") or 
+                    data.get("output") or data.get("result") or 
+                    str(data)
+                )
+                yield str(reply)
+                
         except Exception as e:
-            yield f"[Note: LLM formatting failed ({str(e)}). Above is the raw computed result.]"
+            yield f"[Note: DronaHQ webhook failed ({str(e)}). Above is the raw computed result.]"
 

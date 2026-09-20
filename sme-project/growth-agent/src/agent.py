@@ -1,6 +1,7 @@
 import os
 import re
 import pandas as pd
+import httpx
 from pathlib import Path
 from collections.abc import AsyncIterator
 from openai import AsyncOpenAI
@@ -118,35 +119,73 @@ class GrowthAgent:
         self._model_name = os.getenv("MODEL") or os.getenv("ROUTER_MODEL") or "gpt-4o-mini"
 
     def _parse_query(self, query: str) -> tuple[float, float]:
-        query_lower = query.lower()
+        q = query.lower()
         price_change_pct = 0.0
-        cost_change_pct = 0.0
+        cost_change_pct  = 0.0
 
-        # Match patterns like "raise prices by 5%", "lower costs by 3%"
-        matches = list(re.finditer(
-            r'(raise|increase|lower|decrease|cut)\s+(?:the\s+)?(?:prices?|costs?|expenses?)\s*(?:by)?\s*(\d+(?:\.\d+)?)\s*%?',
-            query_lower
-        ))
-        for match in matches:
-            action = match.group(1)
-            val = float(match.group(2))
-            context = query_lower[max(0, match.start()-20): match.end()+20]
-            multiplier = -1 if action in ['lower', 'decrease', 'cut'] else 1
-            if 'price' in context:
-                price_change_pct = val * multiplier
-            elif 'cost' in context or 'expense' in context:
-                cost_change_pct = val * multiplier
+        # ── Pattern 1: verb + noun + by + number% ──────────────────────────────
+        # Covers: raise/increase/lower/decrease/cut/reduce/go up/rise/fall/go down
+        pat1 = re.finditer(
+            r'(raise|increase|lower|decrease|cut|reduce|go\s+up|go\s+down|rise|fall|up|down)'
+            r'\s+(?:the\s+)?(?:prices?|costs?|expenses?)\s*(?:by)?\s*(\d+(?:\.\d+)?)\s*%',
+            q
+        )
+        for m in pat1:
+            action = m.group(1).replace(' ', '')
+            val    = float(m.group(2))
+            ctx    = q[max(0, m.start()-30): m.end()+30]
+            neg    = action in ('lower','decrease','cut','reduce','godown','down','fall')
+            sign   = -1 if neg else 1
+            if 'price' in ctx:
+                price_change_pct = val * sign
+            elif 'cost' in ctx or 'expense' in ctx:
+                cost_change_pct = val * sign
 
-        # Fallback: any % number + price/cost keyword
+        # ── Pattern 2: noun + go up/rise/fall + by + number% ──────────────────
+        # Covers: "prices go up by 5%", "costs rise by 2%", "costs go up by 2%"
+        pat2 = re.finditer(
+            r'(prices?|costs?|expenses?)\s+(?:go\s+)?(up|down|rise|fall|increase|decrease)\s+(?:by\s+)?(\d+(?:\.\d+)?)\s*%',
+            q
+        )
+        for m in pat2:
+            noun   = m.group(1)
+            action = m.group(2)
+            val    = float(m.group(3))
+            neg    = action in ('down','fall','decrease')
+            sign   = -1 if neg else 1
+            if 'price' in noun:
+                price_change_pct = val * sign
+            else:
+                cost_change_pct  = val * sign
+
+        # ── Pattern 3: number% + up/down for price/cost ───────────────────────
+        # Covers: "5% price increase", "2% cost increase"
+        pat3 = re.finditer(
+            r'(\d+(?:\.\d+)?)\s*%\s+(?:prices?|costs?|expenses?)\s*(increase|decrease|up|down|rise|fall)',
+            q
+        )
+        for m in pat3:
+            val    = float(m.group(1))
+            action = m.group(2)
+            neg    = action in ('decrease','down','fall')
+            sign   = -1 if neg else 1
+            ctx    = q[max(0, m.start()-10): m.end()+10]
+            if 'price' in ctx:
+                price_change_pct = val * sign
+            else:
+                cost_change_pct  = val * sign
+
+        # ── Fallback: parse all X% occurrences near price/cost keywords ───────
         if price_change_pct == 0 and cost_change_pct == 0:
-            nums = re.findall(r'(\d+(?:\.\d+)?)\s*%', query_lower)
-            if nums:
-                val = float(nums[0])
-                direction = -1 if any(w in query_lower for w in ['lower', 'decrease', 'cut', 'reduce']) else 1
-                if 'price' in query_lower or 'prices' in query_lower:
-                    price_change_pct = val * direction
-                elif 'cost' in query_lower or 'costs' in query_lower:
-                    cost_change_pct = val * direction
+            for m in re.finditer(r'(\d+(?:\.\d+)?)\s*%', q):
+                val = float(m.group(1))
+                ctx = q[max(0, m.start()-40): m.end()+40]
+                neg = any(w in ctx for w in ['lower','decrease','cut','reduce','down','fall'])
+                sign = -1 if neg else 1
+                if 'price' in ctx:
+                    price_change_pct = val * sign
+                elif 'cost' in ctx or 'expense' in ctx:
+                    cost_change_pct  = val * sign
 
         return price_change_pct, cost_change_pct
 
@@ -165,26 +204,30 @@ class GrowthAgent:
             return
 
         try:
-            stream = await self._client.chat.completions.create(
-                model=self._model_name,
-                messages=[
-                    {"role": "system", "content": (
-                        "You are a financial summary assistant. "
-                        "The DATA BLOCK contains Python-computed numbers from real business data. "
-                        "Answer the user's exact question in 3 short sentences using the numbers in the DATA BLOCK. "
-                        "State the baseline profit, projected profit, and the profit change in rupees. "
-                        "Do NOT add numbers of your own. Do NOT write generic economics. Do NOT mention elasticity theory."
-                    )},
-                    {"role": "user", "content": f"Question: {query}\n\n{data_block}"},
-                ],
-                stream=True,
-            )
-
-            yield f"{data_block}\n\n"
-
-            async for chunk in stream:
-                delta = chunk.choices[0].delta if chunk.choices else None
-                if delta and delta.content:
-                    yield delta.content
+            # Send the question + the data block to DronaHQ!
+            webhook_url = "https://agents-backend.dronahq.com/webhook/1208b4bf-7ac9-40e7-af7e-ebcce9929feb"
+            payload = {
+                "query": query,
+                "message": f"Question: {query}\n\n{data_block}",
+                "input": f"Question: {query}\n\n{data_block}"
+            }
+            
+            async with httpx.AsyncClient() as client:
+                headers = {
+                    "Authorization": "Bearer sk_VUGt5SOlPwNAFiNyRpfCeOns6qCx_Y3s",
+                    "Content-Type": "application/json"
+                }
+                res = await client.post(webhook_url, json=payload, headers=headers, timeout=30.0)
+                res.raise_for_status()
+                data = res.json()
+                
+                reply = (
+                    data.get("response") or data.get("message") or 
+                    data.get("answer") or data.get("text") or 
+                    data.get("output") or data.get("result") or 
+                    str(data)
+                )
+                yield str(reply)
+                
         except Exception as e:
-            yield f"{data_block}\n\n[Note: LLM formatting failed ({str(e)}). Above is the raw computed result.]"
+            yield f"[Note: DronaHQ webhook failed ({str(e)}). Above is the raw computed result.]"
