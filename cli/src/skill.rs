@@ -209,7 +209,9 @@ pub mod codegen {
             "claude-sdk" => generate_claude_sdk(manifest, impl_code),
             "langgraph" => generate_langgraph(manifest, impl_code),
             "crewai" => generate_crewai(manifest, impl_code),
-            "a2a-go" => generate_go(manifest, impl_code),
+            "a2a-go" => {
+                bail!("skill code generation for framework 'a2a-go' is not implemented yet")
+            }
             _ => bail!("unsupported framework for codegen: {framework}"),
         }
     }
@@ -313,14 +315,6 @@ from crewai.tools import tool
 {body}
 "#,
             imports = extract_imports(impl_code, func),
-        ))
-    }
-
-    fn generate_go(manifest: &SkillManifest, impl_code: &str) -> Result<String> {
-        Ok(format!(
-            "// {name} skill (v{version}) — A2A Go\n// TODO: Go codegen not yet implemented\n{impl_code}",
-            name = manifest.metadata.name,
-            version = manifest.metadata.version,
         ))
     }
 
@@ -657,4 +651,43 @@ pub fn detect_framework(project_dir: &Path) -> Option<String> {
     }
 
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{SkillInterface, SkillManifest, SkillMetadata, SkillRuntime, codegen};
+
+    #[test]
+    fn a2a_go_skill_codegen_fails_before_emitting_invalid_source() {
+        let manifest = SkillManifest {
+            api_version: "v1".into(),
+            kind: "Skill".into(),
+            metadata: SkillMetadata {
+                name: "example".into(),
+                version: "1.0.0".into(),
+                description: "Example skill".into(),
+                tags: Vec::new(),
+                author: None,
+            },
+            interface: SkillInterface {
+                function: "example".into(),
+                inputs: serde_json::json!({}),
+                output: serde_json::json!({}),
+            },
+            runtime: SkillRuntime {
+                language: "go".into(),
+                entrypoint: "impl.go".into(),
+                dependencies: Vec::new(),
+                env_vars: Vec::new(),
+            },
+            frameworks: serde_json::Value::Null,
+        };
+
+        let error = codegen::generate(&manifest, "package example", "a2a-go").unwrap_err();
+
+        assert_eq!(
+            error.to_string(),
+            "skill code generation for framework 'a2a-go' is not implemented yet"
+        );
+    }
 }
